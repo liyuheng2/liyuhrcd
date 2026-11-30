@@ -63,6 +63,8 @@ class RiskBottleneck(nn.Module):
 
 
 class HCRDRIB(nn.Module):
+    fusion_epsilon = EPS
+
     def __init__(self, dims, classes, mode='full', width=128, latent=16):
         super().__init__()
         self.mode = mode
@@ -93,6 +95,14 @@ class HCRDRIB(nn.Module):
         risk = self.rib[task if self.mode == 'independent_ib' else 0]
         return risk(torch.cat((features, context), dim=-1), task, self.training and self.mode != 'no_ib')
 
+    def risk_context(self, entropy_value, disagreement):
+        return entropy_value, disagreement, self.identity.weight
+
+    def fusion_weights(self, mask, reliability, uniform):
+        weights = mask * reliability
+        mass = weights.sum(1, keepdim=True)
+        return torch.where(mass > EPS, weights / mass.clamp_min(EPS), uniform)
+
     def forward(self, inputs, mask, uniform=False):
         z, hidden, p = self.encode(inputs)
         uniform_weights = mask / mask.sum(1, keepdim=True)
@@ -101,22 +111,23 @@ class HCRDRIB(nn.Module):
         detach = (lambda value: value) if self.mode == 'no_detach' else torch.Tensor.detach
         e, conf = entropy(p), p.max(-1).values
         d = jsd(p[:, self.left], p[:, self.right])
+        risk_entropy, risk_disagreement, risk_ids = self.risk_context(e, d)
         o_features = self.observation(detach(hidden))
         inputs_o = torch.cat((o_features, detach(e)[..., None], detach(conf)[..., None]), -1)
-        pred_o, kl_o = self.predict_risk(inputs_o, self.identity.weight, 0)
+        pred_o, kl_o = self.predict_risk(inputs_o, risk_ids, 0)
         r_o = torch.zeros_like(pred_o) if self.mode == 'no_o' else pred_o
         inputs_a = torch.cat((inputs_o, detach(r_o)[..., None]), -1)
-        pred_a, kl_a = self.predict_risk(inputs_a, self.identity.weight, 1)
-        r_a = e if self.mode == 'no_a' else (e - pred_a).clamp(0, 1)
+        pred_a, kl_a = self.predict_risk(inputs_a, risk_ids, 1)
+        r_a = risk_entropy if self.mode == 'no_a' else (risk_entropy - pred_a).clamp(0, 1)
         pair_features = [detach(d)]
         for risk in (detach(r_o), detach(r_a)):
             first, second = risk[:, self.left], risk[:, self.right]
             pair_features.extend(((first + second) / 2, (first - second).abs()))
         z_diff = (detach(z[:, self.left]) - detach(z[:, self.right])).abs()
         inputs_c = torch.cat((z_diff, torch.stack(pair_features, -1)), -1)
-        pair_ids = (self.identity(self.left) + self.identity(self.right)) / 2
+        pair_ids = (risk_ids[self.left] + risk_ids[self.right]) / 2
         pred_c, kl_c = self.predict_risk(inputs_c, pair_ids, 2)
-        raw = d * (1 - r_a[:, self.left]) * (1 - r_a[:, self.right])
+        raw = risk_disagreement * (1 - r_a[:, self.left]) * (1 - r_a[:, self.right])
         r_c = (raw - pred_c).clamp_min(0)
         if self.mode == 'raw_jsd':
             r_c = d
@@ -125,15 +136,14 @@ class HCRDRIB(nn.Module):
         pair_mask = mask[:, self.left] & mask[:, self.right]
         t = (1 - r_o) * (1 - r_a)
         l, r = t[:, self.left], t[:, self.right]
-        share = (1 - l + EPS) / (2 - l - r + 2 * EPS)
+        eps = self.fusion_epsilon
+        share = (1 - l + eps) / (2 - l - r + 2 * eps)
         weight_l, weight_r = pair_mask * r, pair_mask * l
         numerator = (weight_l * r_c * share) @ self.incidence_l + (weight_r * r_c * (1 - share)) @ self.incidence_r
         denominator = weight_l @ self.incidence_l + weight_r @ self.incidence_r
-        responsibility = numerator / (denominator + EPS)
+        responsibility = numerator / (denominator + eps)
         reliability = t * (1 - responsibility)
-        weights = mask * reliability
-        mass = weights.sum(1, keepdim=True)
-        alpha = torch.where(mass > EPS, weights / mass.clamp_min(EPS), uniform_weights)
+        alpha = self.fusion_weights(mask, reliability, uniform_weights)
         if self.mode == 'no_csf':
             alpha = uniform_weights
         score = (alpha * reliability).sum(1)
@@ -184,3 +194,4 @@ class HCRDRIB(nn.Module):
         if not errors:
             return zero, zero
         return torch.stack(rates).mean(), torch.stack(errors).logsumexp(0) - log(len(errors))
+

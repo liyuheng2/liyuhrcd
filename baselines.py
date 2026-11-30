@@ -1,4 +1,6 @@
 """Author-method adaptations using the same frozen features and availability masks."""
+from math import lgamma
+
 import torch
 from torch import nn
 from torch.nn import functional as F
@@ -15,7 +17,7 @@ def evidential_loss(alpha, labels, anneal):
     expected_ce = ((strength.digamma() - alpha.digamma()) * onehot).sum(-1)
     adjusted = (alpha - 1) * (1 - onehot) + 1
     mass = adjusted.sum(-1)
-    kl = (mass.lgamma() - adjusted.lgamma().sum(-1) - mass.new_tensor(alpha.shape[-1]).lgamma()
+    kl = (mass.lgamma() - adjusted.lgamma().sum(-1) - lgamma(alpha.shape[-1])
           + ((adjusted - 1) * (adjusted.digamma() - mass.digamma()[:, None])).sum(-1))
     return expected_ce + anneal * kl
 
@@ -99,7 +101,8 @@ class Baseline(nn.Module):
         unimodal_nll = -result['logits'].log_softmax(-1).gather(-1, targets).squeeze(-1)
         fused_nll = -p.clamp_min(EPS).log().gather(1, labels[:, None]).mean()
         if self.name in {'tmc', 'etmc'}:
-            anneal = min(1.0, (epoch + 1) / 10)
+            progress = (epoch + 1) / 10
+            anneal = progress.clamp_max(1.0) if torch.is_tensor(progress) else min(1.0, progress)
             loss = evidential_loss(result['joint_dirichlet'], labels, anneal).mean()
             for i, available in enumerate(mask.T):
                 loss = loss + masked_mean(evidential_loss(result['dirichlet'][:, i], labels, anneal), available)
@@ -123,3 +126,4 @@ class Baseline(nn.Module):
             valid = mask & mask.roll(-1, 0) & (target_gap != 0)
             loss = loss + masked_mean((target_gap.abs() - target_gap.sign() * gap).relu(), valid)
         return loss
+

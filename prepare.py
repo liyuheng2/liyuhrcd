@@ -106,11 +106,13 @@ def meld_rows(root, annotations):
 
 
 class VisionEncoder:
-    def __init__(self, device):
+    def __init__(self, device, checkpoint=None):
         from torchvision.models import resnet18, ResNet18_Weights
         weights = ResNet18_Weights.IMAGENET1K_V1
         self.transform = weights.transforms()
-        self.net = resnet18(weights=weights)
+        self.net = resnet18(weights=weights if checkpoint is None else None)
+        if checkpoint is not None:
+            self.net.load_state_dict(torch.load(checkpoint, map_location='cpu', weights_only=True))
         self.net.fc = torch.nn.Identity()
         self.net.to(device).eval()
         self.device = device
@@ -312,8 +314,9 @@ def main():
                     counter[row[2]] += 1
             records[split] = picked
     device = 'cuda' if args.device == 'auto' and torch.cuda.is_available() else args.device
-    make_media_cache(records, target, 'cpu' if device == 'auto' else device)
+    make_media_cache(records, target, args.dataset, 'cpu' if device == 'auto' else device)
 
 
 if __name__ == '__main__':
     main()
+
