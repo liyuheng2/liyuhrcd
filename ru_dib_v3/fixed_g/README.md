@@ -1,0 +1,5 @@
+# Fixed IB G0–G10
+Run audit.py, run.py, report.py and paired.py in this directory with the parent project dependencies and feature paths. Use an empty results directory for changed code or data. If ../runs.csv is present, paired.py checks agreement with the prior uniform and fixed runs.
+Seeds 42/43/44. Same protocol as parent. No tuning. All arms use the original fixed-prior architecture where applicable. G0 uniform, G1 fixed, G2 no KL with sampling, G3 deterministic without KL, G4 no RUA, G5 zero O output and remove O loss, G6 zero A output and remove A loss with C routed directly in place of A*C, G7 zero C interaction and remove C loss, G8 detach fusion weights for classification only, G9 cyclically shift RUA targets within batch, G10 read out only O/A scalar risks while retaining latent risk estimation. Removed tasks are excluded from task averaging. G10 also removes the C readout. G9 preserves the batch target distribution before masking.
+paired.csv gives means, sample SDs, G1 minus each arm and paired SDs across seeds. Mean rows average datasets equally within seed. ACC, macro F1 and ECE are percentages. Lower ECE and NLL are better.
+
