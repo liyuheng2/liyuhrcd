@@ -7,14 +7,15 @@ os.environ["PATH"]=str(Path(sys.base_prefix)/"bin")+os.pathsep+os.environ["PATH"
 import torch
 from data import DEV, load, perturb, scores
 from model import Model
+from previous import Model as PreviousModel
 from baselines import Baseline
 from ranks import binary_scores
 from torch.nn import functional as F
 
 ROOT=Path(__file__).resolve().parent
 SETS="ch_sims cmu_mosi mintrec meld_small iemocap".split()
-BASE={"pdf","filtered_tmc"}
-MODES="full uniform pdf filtered_tmc no_kl no_energy no_rua fixed_uniform".split()
+BASE={"pdf","filtered_tmc","tmc"}
+MODES="full uniform pdf filtered_tmc no_kl no_energy no_rua fixed_uniform no_ib previous_direct tmc".split()
 @torch.no_grad()
 def fit_filter(net, val):
     import math
@@ -52,7 +53,8 @@ def temperature(prob,y):
 def train(parts,mode,seed):
     (x,m,y),test,val=parts
     torch.manual_seed(seed)
-    model=(Baseline if mode in BASE else Model)([v.shape[1] for v in x],int(y.max())+1,mode).to(DEV)
+    cls=Baseline if mode in BASE else PreviousModel if mode=="previous_direct" else Model
+    model=cls([v.shape[1] for v in x],int(y.max())+1,"no_residual" if mode=="previous_direct" else mode).to(DEV)
     opt=torch.optim.Adam(model.parameters())
     levels=m.new_tensor([0,.2,.5,.9])
     for epoch in range(40):
@@ -96,13 +98,13 @@ def train(parts,mode,seed):
             results.append(row)
     return results
 
-def main():
+def main(methods=MODES):
     folder=ROOT/"results"
     folder.mkdir(exist_ok=True)
     for seed in [42,43,44]:
         for name in SETS:
             parts=load(name,True)
-            for mode in MODES:
+            for mode in methods:
                 file=folder/f"{name}-{mode}-{seed}.json"
                 if file.exists(): continue
                 rows=train(parts,mode,seed)

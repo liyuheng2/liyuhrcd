@@ -6,7 +6,7 @@ from statistics import mean, stdev
 from itertools import product
 ROOT=Path(__file__).resolve().parent
 sets="ch_sims cmu_mosi mintrec meld_small iemocap".split()
-methods="full uniform pdf filtered_tmc no_kl no_energy no_rua fixed_uniform".split()
+methods="full uniform pdf filtered_tmc no_kl no_energy no_rua fixed_uniform no_ib previous_direct tmc".split()
 conditions="clean noise20 noise50 noise90 missing cross".split()
 seeds=(42,43,44)
 
@@ -23,6 +23,15 @@ def main():
         assert [r["condition"] for r in records]==conditions
         rows.extend(dict(dataset=dataset,method=method,seed=seed,**r) for r in records)
     write_csv("runs.csv",rows)
+    indexed={(r["dataset"],r["method"],r["seed"],r["condition"]):r for r in rows}
+    paired=[]
+    for dataset,method,condition in product(sets,methods[1:],conditions):
+        for metric in ["acc","f1","nll","ece","cal_nll","cal_ece"]:
+            delta=[indexed[dataset,"full",seed,condition][metric]-indexed[dataset,method,seed,condition][metric] for seed in seeds]
+            paired.append(dict(dataset=dataset,comparator=method,condition=condition,metric=metric,
+                               mean_difference=mean(delta),sd_difference=stdev(delta),
+                               **{f"seed_{s}":v for s,v in zip(seeds,delta)}))
+    write_csv("paired.csv",paired)
     groups=[]
     for dataset,method,condition in product(sets,methods,conditions):
         subset=[r for r in rows if (r["dataset"],r["method"],r["condition"])==(dataset,method,condition)]

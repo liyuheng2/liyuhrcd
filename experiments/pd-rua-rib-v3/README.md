@@ -35,8 +35,15 @@
 | no_rua | 去除反事实效用监督，融合仍通过分类梯度学习 |
 | fixed_uniform | 保留完整辅助损失，训练及测试均使用等权 |
 | switch_uniform_f1 | 在完整模型同一检查点，将推理权重切为等权 |
+| previous_direct | 复用上一轮 TC-RUA-RIB 实现，标量污染强度回归、动态 KL、直接效用融合，在本轮高斯协议上重新训练 |
+| no_ib | 风险潜变量使用均值且去掉 KL，即确定性风险编码 |
+| tmc | 与 filtered_tmc 同初始化和训练目标，省去测试时证据过滤 |
 | energy_auc | 以每个模态的标准化输入平均平方为污染检测分数 |
 
 PDF 和过滤 TMC 使用本地特征级适配，共享训练数据、扰动和分类更新预算。不同骨干的参数规模未匹配。外部出处见 [PDF，ICML 2024](https://proceedings.mlr.press/v235/cao24c.html) 和 [测试时证据过滤，CVPR 2025](https://openaccess.thecvf.com/content/CVPR2025/papers/Liu_Enhancing_Testing-Time_Robustness_for_Trusted_Multi-View_Classification_in_the_Wild_CVPR_2025_paper.pdf)。文献检索还包含 [QMF，ICML 2023](https://proceedings.mlr.press/v202/zhang23ar.html)，本轮实测采用上述两种较新的方法。
 
 固定 IB 的贡献由 full 与 no_kl 的配对差异检验，效用读出的贡献分别通过重训 fixed_uniform 和同检查点切换检验。风险 AUROC 和 AP 按每个数据集全部可用模态汇总。能量在不同模态间可能具有不同边缘分布，两个检测器均使用相同的样本集合。
+
+## 环境和配对比较
+
+实际训练使用本机 PyCharm 已登记的 Python 3.12.3 环境、PyTorch 2.5.0+cpu、NumPy 2.0.1。本地已配置该解释器和数据路径。GitHub 版只需安装对应依赖并设置上述环境变量。paired.csv 按相同数据集、种子和扰动计算完整模型减对照的指标差，并提供差值均值与样本标准差。三种子结果用于初步验证。不同测试扰动复用同一批受试样本，不能视作六套独立数据集。
