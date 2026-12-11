@@ -1,0 +1,6 @@
+.idea/
+.run/
+__pycache__/
+*.pyc
+data/
+*.npz
