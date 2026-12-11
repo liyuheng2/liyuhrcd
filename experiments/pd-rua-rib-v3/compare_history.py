@@ -10,7 +10,7 @@ SETS=("ch_sims","cmu_mosi","mintrec","meld_small","iemocap")
 SEEDS=(42,43,44)
 CONDITIONS=("clean","noise20","noise50","noise90","missing","cross")
 NAMES={"full":"PD-RUA-RIB v3","previous_direct":"TC-RUA-RIB 去均匀残差",
-       "a5":"完整 RUA-RIB（A5）","rua":"RUA-RIB 初版（五数据集实现）",
+       "a5":"完整 RUA-RIB（A5）","a5_64":"A5 宽度匹配（64）","rua":"RUA-RIB 初版（五数据集实现）",
        "tc2":"TC-RUA-RIB v2","tc3":"TC-RUA-RIB v3","tc3_no_kl":"TC-RUA-RIB v3 去 KL",
        "tu":"TU-RIB","ci":"CI-RIB v2","ru":"RU-DIB v3","g1":"原固定 IB（G1）","rgib":"TC-RUA-RGIB"}
 
@@ -33,7 +33,7 @@ def main():
     def metric(method,cond,key,sets=SETS,seeds=SEEDS):
         return mean(data[method,d,s,cond][key] for d,s in product(sets,seeds))
     lines=["# RUA-RIB 历代版本的同协议比较","",
-           "五个数据集为 CH-SIMS、CMU-MOSI、MIntRec、MELD-small、IEMOCAP。种子 42、43、44。十个历史主模型或关键变体各重训 15 次，加上相同协议已完成的 PD v3 与去残差对照，共 180 次模型训练、1080 条测试记录。所有版本采用相同缓存、数据划分、优化器、5+5+30 轮、批次与按模态高斯扰动，按末轮模型评分。模型保留各自风险损失和推理机制，A5 沿用其 128 维主干；RGIB 沿用其冻结参考模型。历史结果索引另列各原协议下的其他消融和外部基线。","","## 分类表现","","先在每个数据集平均三个种子，再对五个数据集等权。除 ACC 列外均为 Macro-F1；单位为百分数。","",
+           "五个数据集为 CH-SIMS、CMU-MOSI、MIntRec、MELD-small、IEMOCAP。种子 42、43、44。十个历史主模型或关键变体及一个 A5 宽度匹配对照各重训 15 次，加上相同协议已完成的 PD v3 与去残差对照，共 195 次模型训练、1170 条测试记录。所有版本采用相同缓存、数据划分、优化器、5+5+30 轮、批次与按模态高斯扰动，按末轮模型评分。模型保留各自风险损失和推理机制，A5 沿用其 128 维主干；A5 的额外对照宽度为 64。按五个数据集逐一实例化计数，A5 原版为 247223–348980 个参数，A5 宽度 64 为 86775–137652 个，PD v3 为 71389–122266 个。宽度匹配后，参数量仍有差别。RGIB 沿用其冻结参考模型；由于本协议训练时只加高斯噪声，RGIB 的换配冲突监督全为负例。历史结果索引另列各原协议下的其他消融和外部基线。","","## 分类表现","","先在每个数据集平均三个种子，再对五个数据集等权。除 ACC 列外均为 Macro-F1；单位为百分数。","",
            "| 版本 | 干净 ACC | 干净 F1 | 轻噪声 | 中噪声 | 重噪声 | 缺一模态 | 跨类换配 |","|---|---:|---:|---:|---:|---:|---:|---:|"]
     order=sorted(NAMES,key=lambda m:-metric(m,"clean","f1"))
     for m in order:

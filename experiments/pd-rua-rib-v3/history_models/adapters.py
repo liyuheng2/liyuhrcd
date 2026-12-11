@@ -7,7 +7,7 @@ from .rgib import RGIB
 class A5(nn.Module):
     def __init__(self,dims,k,mode):
         super().__init__()
-        self.net=RUARIB(dims,k,"rua_rib")
+        self.net=RUARIB(dims,k,"rua_rib",width=64 if mode=="width64" else 128)
     def forward(self,x,mask,y=None,clean=None,noise=None,stage=3):
         m=mask.bool()
         if self.training:
