@@ -50,11 +50,12 @@ def temperature(prob,y):
         else: hi=mid
     return (lo+hi)/2
 
-def train(parts,mode,seed):
+def train(parts,mode,seed,model_class=None,native_mode=None):
     (x,m,y),test,val=parts
     torch.manual_seed(seed)
     cls=Baseline if mode in BASE else PreviousModel if mode=="previous_direct" else Model
-    model=cls([v.shape[1] for v in x],int(y.max())+1,"no_residual" if mode=="previous_direct" else mode).to(DEV)
+    cls=model_class or cls
+    model=cls([v.shape[1] for v in x],int(y.max())+1,"no_residual" if mode=="previous_direct" else (native_mode or mode)).to(DEV)
     opt=torch.optim.Adam(model.parameters())
     levels=m.new_tensor([0,.2,.5,.9])
     for epoch in range(40):
