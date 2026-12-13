@@ -1,0 +1,9 @@
+.idea/
+.run/
+.venv/
+__pycache__/
+data/
+*.npz
+*.pt
+results/
+*.log
