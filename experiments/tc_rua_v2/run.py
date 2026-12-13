@@ -124,7 +124,7 @@ def evaluate(net, test, seed):
     return results
 
 
-def run(name, parts, mode, seed):
+def run(name, parts, mode, seed, evaluator=evaluate):
     start = time.time()
     (x, m, y), test = parts
     t.manual_seed(seed)
@@ -155,12 +155,12 @@ def run(name, parts, mode, seed):
             _, loss, _ = net(xx, mask, y[b], clean, noise, stage)
             loss.backward()
             opt.step()
-    result = evaluate(net, test, seed)
+    result = evaluator(net, test, seed)
     print(
         name,
         mode,
         seed,
-        round(result["clean"]["acc"], 4),
+        round(result.get("clean", result)["acc"], 4),
         round(time.time() - start, 2),
         flush=True,
     )
