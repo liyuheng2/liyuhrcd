@@ -1,0 +1,13 @@
+.idea/
+.run/
+.venv/
+__pycache__/
+data/
+*.npz
+*.pt
+results/
+*.log
+*.csv
+*.sha256
+RESULTS.md
+VALIDATION.md
